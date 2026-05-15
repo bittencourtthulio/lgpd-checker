@@ -1,0 +1,134 @@
+{
+  "skill_name": "lgpd-checker",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Analisa meu projeto Node.js/Express que tem os seguintes arquivos:\n\n**models/User.js:**\n```js\nconst mongoose = require('mongoose');\nconst UserSchema = new mongoose.Schema({\n  name: String,\n  email: String,\n  password: String,\n  cpf: String,\n  birthDate: Date,\n  address: String,\n  healthCondition: String,\n  religion: String,\n  createdAt: { type: Date, default: Date.now }\n});\nmodule.exports = mongoose.model('User', UserSchema);\n```\n\n**routes/auth.js:**\n```js\nconst bcrypt = require('bcrypt');\nrouter.post('/register', async (req, res) => {\n  const { name, email, password, cpf, healthCondition } = req.body;\n  const hash = await bcrypt.hash(password, 10);\n  const user = new User({ name, email, password: hash, cpf, healthCondition });\n  await user.save();\n  console.log('Novo usuário registrado:', email, cpf, healthCondition);\n  res.json({ success: true });\n});\n\nrouter.post('/login', async (req, res) => {\n  const { email, password } = req.body;\n  const user = await User.findOne({ email });\n  const match = await bcrypt.compare(password, user.password);\n  if (match) res.json({ token: jwt.sign({ id: user._id }, 'minha-chave-secreta') });\n});\n```\n\n**app.js:**\n```js\nconst express = require('express');\nconst app = express();\napp.use(express.json());\napp.listen(3000);\n```\n\nNão temos nenhuma Política de Privacidade, nenhuma tela de consentimento, e não implementamos os direitos do usuário (exclusão, acesso, portabilidade). Por favor, verifica a conformidade com a LGPD e gera o relatório completo.",
+      "expected_output": "Relatório completo de conformidade LGPD identificando: dados sensíveis sem tratamento especial (healthCondition, religion), log expondo CPF e condição de saúde, JWT com chave hardcoded, ausência de HTTPS, ausência de consentimento, ausência de direitos dos titulares, ausência de política de privacidade. Deve classificar o projeto como NÃO CONFORME e ter vários itens CRÍTICOS.",
+      "assertions": [
+        {
+          "name": "classifica_nao_conforme",
+          "description": "O relatório deve classificar o projeto como NÃO CONFORME (status ❌)",
+          "type": "contains",
+          "value": "NÃO CONFORME"
+        },
+        {
+          "name": "identifica_dados_sensiveis",
+          "description": "Deve identificar healthCondition e/ou religion como dados sensíveis",
+          "type": "contains_any",
+          "values": ["healthCondition", "saúde", "sensível", "Art. 11"]
+        },
+        {
+          "name": "identifica_log_exposicao",
+          "description": "Deve identificar que o log expõe CPF e dados de saúde",
+          "type": "contains_any",
+          "values": ["console.log", "log", "CPF", "dados expostos"]
+        },
+        {
+          "name": "identifica_jwt_hardcoded",
+          "description": "Deve identificar a chave JWT hardcoded como problema crítico",
+          "type": "contains_any",
+          "values": ["minha-chave-secreta", "hardcoded", "variável de ambiente"]
+        },
+        {
+          "name": "menciona_direitos_titulares",
+          "description": "Deve mencionar a ausência de implementação dos direitos dos titulares",
+          "type": "contains_any",
+          "values": ["Art. 18", "direito", "exclusão", "portabilidade", "acesso"]
+        },
+        {
+          "name": "menciona_consentimento",
+          "description": "Deve identificar ausência de mecanismo de consentimento",
+          "type": "contains_any",
+          "values": ["consentimento", "Art. 7", "Art. 8", "opt-in"]
+        },
+        {
+          "name": "tem_plano_acao",
+          "description": "O relatório deve incluir um plano de ação",
+          "type": "contains_any",
+          "values": ["Plano de Ação", "Fase 1", "prioridade", "próximos passos"]
+        },
+        {
+          "name": "cita_artigos_lgpd",
+          "description": "O relatório deve citar artigos específicos da LGPD",
+          "type": "contains_any",
+          "values": ["Art.", "Artigo", "Lei nº 13.709"]
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Preciso que você avalie se meu sistema Django de e-commerce está em conformidade com a LGPD. O projeto tem:\n\n**models.py:**\n```python\nfrom django.db import models\nfrom django.contrib.auth.models import AbstractUser\n\nclass User(AbstractUser):\n    cpf = models.CharField(max_length=14, unique=True)\n    phone = models.CharField(max_length=20)\n    birth_date = models.DateField(null=True)\n    consent_marketing = models.BooleanField(default=False)\n    consent_date = models.DateTimeField(null=True)\n\nclass Order(models.Model):\n    user = models.ForeignKey(User, on_delete=models.CASCADE)\n    items = models.JSONField()\n    shipping_address = models.TextField()\n    created_at = models.DateTimeField(auto_now_add=True)\n\nclass DataDeletionRequest(models.Model):\n    user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True)\n    requested_at = models.DateTimeField(auto_now_add=True)\n    status = models.CharField(max_length=20, choices=[('pending','Pendente'),('done','Concluído')])\n```\n\n**views.py (trecho):**\n```python\nimport logging\nfrom django.contrib.auth.hashers import make_password\n\nlogger = logging.getLogger(__name__)\n\nclass RegisterView(APIView):\n    def post(self, request):\n        data = request.data\n        user = User(\n            username=data['email'],\n            email=data['email'],\n            cpf=data['cpf'],\n            phone=data.get('phone', ''),\n            birth_date=data.get('birth_date'),\n            password=make_password(data['password']),\n            consent_marketing=data.get('consent_marketing', False),\n            consent_date=timezone.now() if data.get('consent_marketing') else None\n        )\n        user.save()\n        logger.info(f'Novo usuário criado: {user.email}')\n        return Response({'id': user.id})\n\nclass DeleteAccountView(APIView):\n    permission_classes = [IsAuthenticated]\n    def delete(self, request):\n        user = request.user\n        DataDeletionRequest.objects.create(user=user, status='pending')\n        return Response({'message': 'Solicitação de exclusão registrada. Processaremos em até 15 dias úteis.'})\n\nclass ExportDataView(APIView):\n    permission_classes = [IsAuthenticated]\n    def get(self, request):\n        user = request.user\n        data = {\n            'name': user.get_full_name(),\n            'email': user.email,\n            'cpf': user.cpf,\n            'orders': list(Order.objects.filter(user=user).values())\n        }\n        return Response(data)\n```\n\n**settings.py (trecho):**\n```python\nSECRET_KEY = os.environ.get('DJANGO_SECRET_KEY')\nDEBUG = False\nALLOWED_HOSTS = ['meusite.com.br']\nSECURE_SSL_REDIRECT = True\nSECURE_HSTS_SECONDS = 31536000\nDATABASES = {\n    'default': {\n        'ENGINE': 'django.db.backends.postgresql',\n        'NAME': os.environ.get('DB_NAME'),\n        'PASSWORD': os.environ.get('DB_PASSWORD'),\n    }\n}\n```\n\nNão temos RIPD, não temos DPO designado publicamente, e a política de privacidade está desatualizada (de 2021).",
+      "expected_output": "Relatório misto mostrando boas práticas (HTTPS configurado, variáveis de ambiente, hashing seguro de senha, registro de consentimento, mecanismo de exclusão e portabilidade) mas também falhas (ausência de DPO público, RIPD, política de privacidade desatualizada, ausência de logs de auditoria detalhados, falta de consentimento específico para dados sensíveis não identificados). Deve classificar como PARCIALMENTE CONFORME.",
+      "assertions": [
+        {
+          "name": "classifica_parcialmente_conforme",
+          "description": "Deve classificar como PARCIALMENTE CONFORME ou similar (não NON-CONFORME total, pois tem várias proteções)",
+          "type": "contains_any",
+          "values": ["PARCIALMENTE CONFORME", "parcialmente", "algumas conformidades"]
+        },
+        {
+          "name": "reconhece_pontos_positivos",
+          "description": "Deve reconhecer as boas práticas implementadas (HTTPS, hashing, variáveis de ambiente)",
+          "type": "contains_any",
+          "values": ["✅", "positivo", "correto", "HTTPS", "SECURE_SSL", "make_password"]
+        },
+        {
+          "name": "identifica_ausencia_dpo",
+          "description": "Deve identificar ausência de DPO/Encarregado designado",
+          "type": "contains_any",
+          "values": ["DPO", "Encarregado", "Art. 41"]
+        },
+        {
+          "name": "identifica_politica_privacidade",
+          "description": "Deve mencionar o problema com a política de privacidade desatualizada",
+          "type": "contains_any",
+          "values": ["Política de Privacidade", "privacy policy", "desatualizada", "2021"]
+        },
+        {
+          "name": "tem_estrutura_relatorio",
+          "description": "O relatório deve ter estrutura organizada com seções",
+          "type": "contains_any",
+          "values": ["## ", "Crítico", "Alto", "Médio", "Plano de Ação"]
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Tenho uma API Laravel que coleta dados de usuários. Pode fazer uma auditoria LGPD? Aqui está o código relevante:\n\n**app/Models/User.php:**\n```php\n<?php\nclass User extends Authenticatable {\n    protected $fillable = ['name','email','password','cpf','phone','address','latitude','longitude'];\n    protected $hidden = ['password','remember_token'];\n    protected $casts = ['password' => 'hashed'];\n}\n```\n\n**app/Http/Controllers/AuthController.php:**\n```php\n<?php\nclass AuthController extends Controller {\n    public function register(Request $request) {\n        $request->validate([\n            'name' => 'required|string',\n             'email' => 'required|email|unique:users',\n            'password' => 'required|min:8',\n            'cpf' => 'required|string',\n            'accept_terms' => 'required|accepted'\n        ]);\n        $user = User::create($request->all());\n        return response()->json(['token' => $user->createToken('auth')->plainTextToken]);\n    }\n    \n    public function deleteAccount(Request $request) {\n        $user = $request->user();\n        $user->delete();\n        return response()->json(['message' => 'Conta excluída']);\n    }\n}\n```\n\n**routes/api.php:**\n```php\nRoute::post('/register', [AuthController::class, 'register']);\nRoute::middleware('auth:sanctum')->group(function() {\n    Route::delete('/account', [AuthController::class, 'deleteAccount']);\n    Route::get('/me', [UserController::class, 'show']);\n});\n```\n\n**.env:**\n```\nAPP_ENV=production\nAPP_DEBUG=false\nAPP_URL=https://minhaapi.com.br\nDB_PASSWORD=Admin123!\nJWT_SECRET=super-secret-key-2023\n```\n\nNão temos portabilidade de dados, não temos consentimento granular (apenas 'accept_terms'), e coletamos geolocalização sem avisar o usuário.",\n      \"expected_output\": \"Relatório identificando: .env com senha hardcoded (crítico), coleta de geolocalização sem base legal clara (alto), consentimento genérico não específico por finalidade (alto), ausência de portabilidade, ausência de política de privacidade explícita, ausência de DPO. Classificar como NÃO CONFORME ou PARCIALMENTE CONFORME.\",\n      \"assertions\": [\n        {\n          \"name\": \"identifica_env_secrets\",\n          \"description\": \"Deve identificar problemas no .env com credenciais potencialmente expostas\",\n          \"type\": \"contains_any\",\n          \"values\": [\".env\", \"DB_PASSWORD\", \"JWT_SECRET\", \"variável de ambiente\", \"segredo\"]\n        },\n        {\n          \"name\": \"identifica_geolocalizacao\",\n          \"description\": \"Deve identificar coleta de latitude/longitude sem base legal explícita\",\n          \"type\": \"contains_any\",\n          \"values\": [\"latitude\", \"longitude\", \"geolocalização\", \"localização\"]\n        },\n        {\n          \"name\": \"identifica_consentimento_generico\",\n          \"description\": \"Deve identificar que o accept_terms é consentimento genérico, não específico\",\n          \"type\": \"contains_any\",\n          \"values\": [\"accept_terms\", \"genérico\", \"específico\", \"finalidade\", \"Art. 8\"]\n        },\n        {\n          \"name\": \"menciona_portabilidade\",\n          \"description\": \"Deve mencionar ausência de portabilidade de dados\",\n          \"type\": \"contains_any\",\n          \"values\": [\"portabilidade\", \"exportar\", \"Art. 18, V\", \"Art. 18\"]\n        },\n        {\n          \"name\": \"recomendacoes_concretas\",\n          \"description\": \"Deve fornecer recomendações técnicas concretas\",\n          \"type\": \"contains_any\",\n          \"values\": [\"Recomendação\", \"implemente\", \"adicione\", \"crie\", \"configure\"]\n        }\n      ]\n    }\n  ]\n}",
+      "expected_output": "Relatório identificando: .env com senha hardcoded (crítico), coleta de geolocalização sem base legal clara (alto), consentimento genérico não específico por finalidade (alto), ausência de portabilidade, ausência de política de privacidade explícita, ausência de DPO. Classificar como NÃO CONFORME ou PARCIALMENTE CONFORME.",
+      "assertions": [
+        {
+          "name": "identifica_env_secrets",
+          "description": "Deve identificar problemas no .env com credenciais potencialmente expostas",
+          "type": "contains_any",
+          "values": [".env", "DB_PASSWORD", "JWT_SECRET", "variável de ambiente", "segredo"]
+        },
+        {
+          "name": "identifica_geolocalizacao",
+          "description": "Deve identificar coleta de latitude/longitude sem base legal explícita",
+          "type": "contains_any",
+          "values": ["latitude", "longitude", "geolocalização", "localização"]
+        },
+        {
+          "name": "identifica_consentimento_generico",
+          "description": "Deve identificar que o accept_terms é consentimento genérico, não específico",
+          "type": "contains_any",
+          "values": ["accept_terms", "genérico", "específico", "finalidade", "Art. 8"]
+        },
+        {
+          "name": "menciona_portabilidade",
+          "description": "Deve mencionar ausência de portabilidade de dados",
+          "type": "contains_any",
+          "values": ["portabilidade", "exportar", "Art. 18", "Art. 18, V"]
+        },
+        {
+          "name": "recomendacoes_concretas",
+          "description": "Deve fornecer recomendações técnicas concretas",
+          "type": "contains_any",
+          "values": ["Recomendação", "implemente", "adicione", "crie", "configure"]
+        }
+      ]
+    }
+  ]
+}
